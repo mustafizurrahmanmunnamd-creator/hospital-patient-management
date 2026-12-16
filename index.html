@@ -1,0 +1,507 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#075985">
+<title>Hospital Patient Management</title>
+<link rel="manifest" href="./manifest.json">
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    margin: 0;
+    padding: 15px;
+    color: #1e293b;
+}
+
+h1 {
+    text-align: center;
+    color: #075985;
+    font-size: 25px;
+}
+
+h2 {
+    color: #075985;
+    border-bottom: 2px solid #bae6fd;
+    padding-bottom: 8px;
+    font-size: 20px;
+}
+
+.card {
+    background: white;
+    padding: 15px;
+    margin: 12px 0;
+    border-radius: 10px;
+    box-shadow: 0 2px 6px #ccc;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin: 7px 0;
+    border: 1px solid #bbb;
+    border-radius: 6px;
+    font-size: 16px;
+    background: white;
+}
+
+fieldset {
+    border: 1px solid #aaa;
+    border-radius: 7px;
+    margin: 10px 0;
+}
+
+button {
+    background: #0284c7;
+    color: white;
+    border: none;
+    padding: 10px 13px;
+    margin: 5px 3px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+button:active { opacity: 0.7; }
+
+.delete { background: #dc2626; }
+.edit { background: #0f766e; }
+.print { background: #475569; }
+
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.stat {
+    background: #e0f2fe;
+    padding: 14px;
+    border-radius: 9px;
+    text-align: center;
+}
+
+.stat strong {
+    display: block;
+    color: #075985;
+    font-size: 25px;
+    margin-top: 5px;
+}
+
+.stat small { color: #334155; }
+
+.patient-card {
+    border-left: 4px solid #0284c7;
+    overflow-wrap: anywhere;
+}
+
+.empty {
+    color: #64748b;
+    font-size: 14px;
+}
+
+footer {
+    text-align: center;
+    color: #64748b;
+    font-size: 12px;
+    padding: 20px 0;
+}
+
+@media (min-width: 600px) {
+    body {
+        max-width: 750px;
+        margin: auto;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<h1>Hospital Patient Management</h1>
+
+<div class="card">
+    <h2>Dashboard</h2>
+    <p>Today's Date: <strong id="today"></strong></p>
+
+    <div class="dashboard">
+        <div class="stat">
+            <small>Total Patients</small>
+            <strong id="total">0</strong>
+        </div>
+        <div class="stat">
+            <small>Today's Patients</small>
+            <strong id="todayTotal">0</strong>
+        </div>
+        <div class="stat">
+            <small>Morning</small>
+            <strong id="morningTotal">0</strong>
+        </div>
+        <div class="stat">
+            <small>Evening</small>
+            <strong id="eveningTotal">0</strong>
+        </div>
+        <div class="stat">
+            <small>Night</small>
+            <strong id="nightTotal">0</strong>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Patient Registration</h2>
+
+    <form id="form">
+        <input id="name" placeholder="Patient Name" required>
+        <input id="age" type="number" min="0" placeholder="Patient Age" required>
+
+        <select id="gender">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <input id="mobile" placeholder="Mobile Number">
+
+        <fieldset>
+            <legend>Patient Address</legend>
+            <input id="village" placeholder="Village">
+            <input id="postOffice" placeholder="Post Office">
+            <input id="thana" placeholder="Police Station">
+            <input id="district" placeholder="District">
+        </fieldset>
+
+        <input id="disease" placeholder="Disease">
+        <input id="ward" placeholder="Ward Name">
+
+        <select id="shift" required>
+            <option value="">Select Shift</option>
+            <option value="Morning">Morning</option>
+            <option value="Evening">Evening</option>
+            <option value="Night">Night</option>
+        </select>
+
+        <button type="submit">Save Patient</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Search Patient</h2>
+    <input id="search" placeholder="Search by Name, ID or Serial">
+</div>
+
+<div class="card">
+    <h2>Morning Shift</h2>
+    <div id="morningList"></div>
+</div>
+
+<div class="card">
+    <h2>Evening Shift</h2>
+    <div id="eveningList"></div>
+</div>
+
+<div class="card">
+    <h2>Night Shift</h2>
+    <div id="nightList"></div>
+</div>
+
+<footer>
+    Hospital Patient Management Demo
+</footer>
+
+<script>
+
+// Date format: YYYY-MM-DD
+function getToday() {
+    let d = new Date();
+    return d.getFullYear() + "-" +
+        String(d.getMonth() + 1).padStart(2, "0") + "-" +
+        String(d.getDate()).padStart(2, "0");
+}
+
+document.getElementById("today").textContent = getToday();
+
+
+// Load saved patient records
+let patients = [];
+
+try {
+    patients = JSON.parse(localStorage.getItem("patients") || "[]");
+    if (!Array.isArray(patients)) patients = [];
+} catch (error) {
+    patients = [];
+}
+
+
+// Save patient records
+function savePatients() {
+    localStorage.setItem("patients", JSON.stringify(patients));
+}
+
+
+// Generate separate serial numbers by shift and date
+function generateSerial(shift) {
+    let key = "serial_" + shift + "_" + getToday();
+
+    let number = Number(localStorage.getItem(key) || 0) + 1;
+
+    let prefix = {
+        Morning: "M",
+        Evening: "E",
+        Night: "N"
+    };
+
+    localStorage.setItem(key, number);
+
+    return prefix[shift] + "-" + String(number).padStart(3, "0");
+}
+
+
+// Update dashboard
+function updateDashboard() {
+    document.getElementById("total").textContent = patients.length;
+
+    document.getElementById("todayTotal").textContent =
+        patients.filter(p => p.date === getToday()).length;
+
+    document.getElementById("morningTotal").textContent =
+        patients.filter(p => p.shift === "Morning").length;
+
+    document.getElementById("eveningTotal").textContent =
+        patients.filter(p => p.shift === "Evening").length;
+
+    document.getElementById("nightTotal").textContent =
+        patients.filter(p => p.shift === "Night").length;
+}
+
+
+// View patient details
+function viewPatient(p) {
+    alert(
+        "Patient ID: " + p.id +
+        "\nSerial: " + (p.serial || "N/A") +
+        "\nName: " + p.name +
+        "\nAge: " + p.age +
+        "\nGender: " + p.gender +
+        "\nMobile: " + (p.mobile || "") +
+        "\nVillage: " + (p.village || "") +
+        "\nPost Office: " + (p.postOffice || "") +
+        "\nThana: " + (p.thana || "") +
+        "\nDistrict: " + (p.district || "") +
+        "\nDisease: " + (p.disease || "") +
+        "\nWard: " + (p.ward || "") +
+        "\nShift: " + (p.shift || "") +
+        "\nDate: " + (p.date || "")
+    );
+}
+
+
+// Edit patient
+function editPatient(p) {
+    let newName = prompt("Patient Name", p.name);
+    if (newName === null || newName.trim() === "") return;
+
+    let newAge = prompt("Patient Age", p.age);
+    if (newAge === null || newAge.trim() === "") return;
+
+    p.name = newName.trim();
+    p.age = newAge.trim();
+
+    savePatients();
+    showPatients();
+}
+
+
+// Print patient report
+function printPatient(p) {
+    let report = window.open("", "_blank");
+
+    if (!report) {
+        alert("Allow pop-ups to print.");
+        return;
+    }
+
+    let lines = [
+        "Patient ID: " + p.id,
+        "Serial: " + (p.serial || "N/A"),
+        "Name: " + p.name,
+        "Age: " + p.age,
+        "Gender: " + p.gender,
+        "Mobile: " + (p.mobile || ""),
+        "Village: " + (p.village || ""),
+        "Post Office: " + (p.postOffice || ""),
+        "Thana: " + (p.thana || ""),
+        "District: " + (p.district || ""),
+        "Disease: " + (p.disease || ""),
+        "Ward: " + (p.ward || ""),
+        "Shift: " + (p.shift || ""),
+        "Date: " + (p.date || "")
+    ];
+
+    let heading = report.document.createElement("h1");
+    heading.textContent = "Patient Report";
+    report.document.body.appendChild(heading);
+
+    lines.forEach(line => {
+        let para = report.document.createElement("p");
+        para.textContent = line;
+        report.document.body.appendChild(para);
+    });
+
+    report.document.close();
+    report.focus();
+    report.print();
+}
+
+
+// Delete patient
+function deletePatient(p) {
+    if (!confirm("Delete this patient?")) return;
+
+    patients = patients.filter(x => x.id !== p.id);
+    savePatients();
+    showPatients();
+}
+
+
+// Display patients in separate shift lists
+function showPatients() {
+    let search = document.getElementById("search").value.toLowerCase();
+
+    let morning = document.getElementById("morningList");
+    let evening = document.getElementById("eveningList");
+    let night = document.getElementById("nightList");
+
+    morning.innerHTML = "";
+    evening.innerHTML = "";
+    night.innerHTML = "";
+
+    updateDashboard();
+
+    let filtered = patients.filter(p =>
+        (p.name || "").toLowerCase().includes(search) ||
+        (p.id || "").toLowerCase().includes(search) ||
+        (p.serial || "").toLowerCase().includes(search)
+    );
+
+    filtered.forEach(p => {
+        let div = document.createElement("div");
+        div.className = "card patient-card";
+
+        let info = document.createElement("p");
+        info.textContent =
+            "Serial: " + (p.serial || "N/A") +
+            " | ID: " + p.id +
+            " | Name: " + p.name +
+            " | Age: " + p.age +
+            " | Ward: " + (p.ward || "N/A");
+
+        div.appendChild(info);
+
+        let details = document.createElement("button");
+        details.textContent = "View Details";
+        details.onclick = () => viewPatient(p);
+        div.appendChild(details);
+
+        let edit = document.createElement("button");
+        edit.textContent = "Edit Patient";
+        edit.className = "edit";
+        edit.onclick = () => editPatient(p);
+        div.appendChild(edit);
+
+        let print = document.createElement("button");
+        print.textContent = "Print Report";
+        print.className = "print";
+        print.onclick = () => printPatient(p);
+        div.appendChild(print);
+
+        let del = document.createElement("button");
+        del.textContent = "Delete";
+        del.className = "delete";
+        del.onclick = () => deletePatient(p);
+        div.appendChild(del);
+
+        if (p.shift === "Morning") {
+            morning.appendChild(div);
+        } else if (p.shift === "Evening") {
+            evening.appendChild(div);
+        } else if (p.shift === "Night") {
+            night.appendChild(div);
+        }
+    });
+
+    if (morning.innerHTML === "") {
+        morning.innerHTML = '<p class="empty">No morning patients found.</p>';
+    }
+    if (evening.innerHTML === "") {
+        evening.innerHTML = '<p class="empty">No evening patients found.</p>';
+    }
+    if (night.innerHTML === "") {
+        night.innerHTML = '<p class="empty">No night patients found.</p>';
+    }
+}
+
+
+// Register new patient
+document.getElementById("form").onsubmit = function(e) {
+    e.preventDefault();
+
+    let selectedShift = document.getElementById("shift").value;
+
+    let patient = {
+        id: "P" + Date.now(),
+        serial: generateSerial(selectedShift),
+        shift: selectedShift,
+        date: getToday(),
+        name: document.getElementById("name").value.trim(),
+        age: document.getElementById("age").value,
+        gender: document.getElementById("gender").value,
+        mobile: document.getElementById("mobile").value,
+        village: document.getElementById("village").value,
+        postOffice: document.getElementById("postOffice").value,
+        thana: document.getElementById("thana").value,
+        district: document.getElementById("district").value,
+        disease: document.getElementById("disease").value,
+        ward: document.getElementById("ward").value
+    };
+
+    patients.push(patient);
+    savePatients();
+
+    this.reset();
+    showPatients();
+
+    alert("Patient Saved Successfully!");
+};
+
+
+// Search
+document.getElementById("search").oninput = showPatients;
+
+
+// Initial display
+showPatients();
+
+
+// Offline support registration
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function() {
+        navigator.serviceWorker.register("./service-worker.js")
+        .then(function() {
+            console.log("Offline support ready");
+        })
+        .catch(function(error) {
+            console.log("Service Worker Error:", error);
+        });
+    });
+}
+
+</script>
+
+</body>
+</html>
