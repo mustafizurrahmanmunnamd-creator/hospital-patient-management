@@ -2,7 +2,16 @@
   "name": "Hospital Patient Management",
   "short_name": "Hospital App",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#f1f5f9",
-  "theme_color": "#075985"
+  "theme_color": "#075985",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
