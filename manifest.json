@@ -1,3 +1,4 @@
+
 {
   "name": "Hospital Patient Management",
   "short_name": "Hospital App",
@@ -8,12 +9,12 @@
   "theme_color": "#075985",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "./icon-192%20(1).png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "./icon-512.png",
+      "src": "./icon-512%20(1).png",
       "sizes": "512x512",
       "type": "image/png"
     }
